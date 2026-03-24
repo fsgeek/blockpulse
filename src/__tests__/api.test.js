@@ -44,8 +44,8 @@ const db = require('../db');
 describe('GET /api/blocks', () => {
   it('returns a list of blocks', async () => {
     const mockBlocks = [
-      { height: 100, hash: 'abc123', time: '2026-01-01T00:00:00Z', n_tx: 10, size: 1000, weight: 4000, fee: 50000 },
-      { height: 99, hash: 'def456', time: '2026-01-01T00:00:00Z', n_tx: 5, size: 800, weight: 3200, fee: 30000 },
+      { height: 19000000, hash: '0xabc123', time: '2026-01-01T00:00:00Z', validator: '0x1234567890abcdef1234567890abcdef12345678', n_tx: 150, gas_used: 15000000, gas_limit: 30000000, base_fee: 20000000000, burned_fees: '300000000000000000', size: 50000 },
+      { height: 18999999, hash: '0xdef456', time: '2026-01-01T00:00:00Z', validator: '0xabcdef1234567890abcdef1234567890abcdef12', n_tx: 120, gas_used: 12000000, gas_limit: 30000000, base_fee: 18000000000, burned_fees: '216000000000000000', size: 45000 },
     ];
     db.getBlocks.mockResolvedValue(mockBlocks);
 
@@ -55,19 +55,20 @@ describe('GET /api/blocks', () => {
     expect(res.body[0]).toHaveProperty('height');
     expect(res.body[0]).toHaveProperty('hash');
     expect(res.body[0]).toHaveProperty('n_tx');
-    expect(res.body[0]).toHaveProperty('fee');
+    expect(res.body[0]).toHaveProperty('validator');
+    expect(res.body[0]).toHaveProperty('gas_used');
   });
 });
 
 describe('GET /api/blocks/:height', () => {
   it('returns a single block', async () => {
-    const mockBlock = { height: 100, hash: 'abc123', time: '2026-01-01T00:00:00Z', n_tx: 10, size: 1000, weight: 4000, fee: 50000 };
+    const mockBlock = { height: 19000000, hash: '0xabc123', time: '2026-01-01T00:00:00Z', validator: '0x1234567890abcdef1234567890abcdef12345678', n_tx: 150, gas_used: 15000000, gas_limit: 30000000, base_fee: 20000000000, burned_fees: '300000000000000000', size: 50000 };
     db.getBlockByHeight.mockResolvedValue(mockBlock);
 
-    const res = await request(app).get('/api/blocks/100');
+    const res = await request(app).get('/api/blocks/19000000');
     expect(res.status).toBe(200);
-    expect(res.body.height).toBe(100);
-    expect(res.body.hash).toBe('abc123');
+    expect(res.body.height).toBe(19000000);
+    expect(res.body.hash).toBe('0xabc123');
   });
 
   it('returns 404 for unknown block', async () => {

@@ -11,13 +11,16 @@ function timeAgo(dateStr) {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-function formatBTC(satoshis) {
-  return (satoshis / 1e8).toFixed(4) + ' BTC';
+function formatETH(wei) {
+  const eth = Number(BigInt(wei)) / 1e18;
+  if (eth < 0.0001) return '< 0.0001 ETH';
+  return eth.toFixed(4) + ' ETH';
 }
 
-function formatSize(bytes) {
-  if (bytes >= 1e6) return (bytes / 1e6).toFixed(2) + ' MB';
-  return (bytes / 1e3).toFixed(1) + ' KB';
+function formatGas(gas) {
+  if (gas >= 1e6) return (gas / 1e6).toFixed(1) + 'M';
+  if (gas >= 1e3) return (gas / 1e3).toFixed(1) + 'K';
+  return gas.toString();
 }
 
 export default function BlockCard({ block }) {
@@ -33,11 +36,11 @@ export default function BlockCard({ block }) {
         <span className="label">Transactions</span>
         <span className="value mono">{block.n_tx.toLocaleString()}</span>
 
-        <span className="label">Total Fees</span>
-        <span className="value mono">{formatBTC(block.fee)}</span>
+        <span className="label">Gas Used</span>
+        <span className="value mono">{formatGas(block.gas_used)}</span>
 
-        <span className="label">Size</span>
-        <span className="value mono">{formatSize(block.size)}</span>
+        <span className="label">Burned</span>
+        <span className="value mono">{formatETH(block.burned_fees)}</span>
       </div>
     </div>
   );

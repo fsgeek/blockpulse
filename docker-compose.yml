@@ -19,6 +19,7 @@ services:
       DATABASE_URL: postgres://blockpulse:blockpulse@db:5432/blockpulse
       REDIS_URL: redis://redis:6379
       POLL_INTERVAL_MS: "30000"
+      ETH_RPC_URL: https://eth.llamarpc.com
     depends_on:
       db:
         condition: service_healthy

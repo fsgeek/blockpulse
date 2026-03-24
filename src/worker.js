@@ -6,13 +6,36 @@ const db = require('./db');
 const logger = require('./logger');
 
 const POLL_INTERVAL = parseInt(process.env.POLL_INTERVAL_MS) || 30000;
-const BLOCKCHAIN_API = 'https://blockchain.info';
+const ETH_RPC_URL = process.env.ETH_RPC_URL || 'https://eth.llamarpc.com';
 
 const connection = new IORedis(process.env.REDIS_URL, { maxRetriesPerRequest: null });
 const statusRedis = new IORedis(process.env.REDIS_URL, { maxRetriesPerRequest: 1 });
 const queue = new Queue('block-fetch', { connection });
 
 let lastKnownHeight = null;
+
+// Ethereum returns hex values - parse them
+function hexToInt(hex) {
+  if (!hex || hex === '0x') return 0;
+  return parseInt(hex, 16);
+}
+
+function hexToBigInt(hex) {
+  if (!hex || hex === '0x') return '0';
+  return BigInt(hex).toString();
+}
+
+async function rpcCall(method, params = []) {
+  const res = await fetch(ETH_RPC_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', method, params, id: 1 }),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  if (data.error) throw new Error(data.error.message);
+  return data.result;
+}
 
 async function updateWorkerStatus(success, error = null) {
   if (success) {
@@ -28,18 +51,17 @@ async function updateWorkerStatus(success, error = null) {
 
 async function pollLatestBlock() {
   try {
-    const res = await fetch(`${BLOCKCHAIN_API}/latestblock`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
+    const heightHex = await rpcCall('eth_blockNumber');
+    const height = hexToInt(heightHex);
 
     await updateWorkerStatus(true);
 
-    if (data.height !== lastKnownHeight) {
-      lastKnownHeight = data.height;
-      const existing = await db.getBlockByHeight(data.height);
+    if (height !== lastKnownHeight) {
+      lastKnownHeight = height;
+      const existing = await db.getBlockByHeight(height);
       if (!existing) {
-        await queue.add('fetch-block', { height: data.height });
-        logger.info('New block detected, queued for fetch', { height: data.height });
+        await queue.add('fetch-block', { height });
+        logger.info('New block detected, queued for fetch', { height });
       }
     }
   } catch (err) {
@@ -52,35 +74,43 @@ async function pollLatestBlock() {
 }
 
 async function fetchAndStoreBlock(height) {
-  const res = await fetch(`${BLOCKCHAIN_API}/block-height/${height}?format=json`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  const block = data.blocks[0];
+  const block = await rpcCall('eth_getBlockByNumber', ['0x' + height.toString(16), true]);
+  if (!block) throw new Error(`Block ${height} not found`);
+
+  const gasUsed = hexToInt(block.gasUsed);
+  const baseFee = hexToInt(block.baseFeePerGas || '0x0');
+  const burnedFees = BigInt(gasUsed) * BigInt(baseFee);
 
   await db.insertBlock({
-    height: block.height,
+    height,
     hash: block.hash,
-    time: new Date(block.time * 1000),
-    n_tx: block.n_tx,
-    size: block.size,
-    weight: block.weight,
-    fee: block.fee,
+    time: new Date(hexToInt(block.timestamp) * 1000),
+    validator: block.miner,
+    n_tx: block.transactions.length,
+    gas_used: gasUsed,
+    gas_limit: hexToInt(block.gasLimit),
+    base_fee: baseFee,
+    burned_fees: burnedFees.toString(),
+    size: hexToInt(block.size),
   });
 
-  const txs = block.tx.slice(0, 50).map((tx) => ({
+  // Store first 50 transactions
+  const txs = block.transactions.slice(0, 50).map((tx) => ({
     tx_hash: tx.hash,
-    block_height: block.height,
-    size: tx.size,
-    fee: tx.fee,
-    inputs: tx.inputs.length,
-    outputs: tx.out.length,
+    block_height: height,
+    from_addr: tx.from,
+    to_addr: tx.to,
+    value_wei: hexToBigInt(tx.value),
+    gas_used: hexToInt(tx.gas),
+    gas_price: hexToInt(tx.gasPrice || '0x0'),
+    tx_type: hexToInt(tx.type || '0x0'),
   }));
 
   if (txs.length > 0) {
     await db.insertTransactions(txs);
   }
 
-  logger.info('Block stored', { height, hash: block.hash, transactions: txs.length });
+  logger.info('Block stored', { height, hash: block.hash, transactions: txs.length, validator: block.miner });
 }
 
 const worker = new Worker(
@@ -105,13 +135,12 @@ async function seed() {
 
   logger.info('Database empty, seeding last 5 blocks');
   try {
-    const res = await fetch(`${BLOCKCHAIN_API}/latestblock`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const latest = await res.json();
-    lastKnownHeight = latest.height;
+    const heightHex = await rpcCall('eth_blockNumber');
+    const latestHeight = hexToInt(heightHex);
+    lastKnownHeight = latestHeight;
 
     for (let i = 0; i < 5; i++) {
-      const height = latest.height - i;
+      const height = latestHeight - i;
       await queue.add('fetch-block', { height }, { priority: i });
     }
     await updateWorkerStatus(true);
@@ -122,7 +151,7 @@ async function seed() {
 }
 
 async function start() {
-  logger.info('Worker starting', { pollInterval: POLL_INTERVAL });
+  logger.info('Worker starting', { pollInterval: POLL_INTERVAL, rpcUrl: ETH_RPC_URL });
   await seed();
   setInterval(pollLatestBlock, POLL_INTERVAL);
   await pollLatestBlock();
@@ -133,7 +162,6 @@ start().catch((err) => {
   process.exit(1);
 });
 
-// Graceful shutdown
 process.on('SIGTERM', async () => {
   logger.info('Worker shutting down');
   await worker.close();

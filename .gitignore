@@ -21,6 +21,9 @@ frontend/dist/
 # Logs
 *.log
 
+# Binaries
+bin/
+
 # OS
 .DS_Store
 Thumbs.db
