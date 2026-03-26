@@ -251,3 +251,53 @@ header nav a:hover {
   margin-bottom: 16px;
   font-size: 0.9rem;
 }
+
+.chain-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.chain-tab {
+  padding: 8px 20px;
+  border-radius: 6px;
+  border: 1px solid #30363d;
+  background: #161b22;
+  color: #8b949e;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s;
+}
+
+.chain-tab:hover {
+  border-color: #58a6ff;
+  color: #e6edf3;
+}
+
+.chain-tab.active {
+  background: #1f6feb;
+  border-color: #1f6feb;
+  color: #fff;
+}
+
+.chain-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  vertical-align: middle;
+}
+
+.chain-badge.btc {
+  background: #f7931a22;
+  color: #f7931a;
+  border: 1px solid #f7931a44;
+}
+
+.chain-badge.eth {
+  background: #627eea22;
+  color: #627eea;
+  border: 1px solid #627eea44;
+}

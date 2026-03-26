@@ -8,7 +8,7 @@ const router = Router();
 const startTime = Date.now();
 
 let redis = null;
-let queue = null;
+const queues = {};
 
 function getRedis() {
   if (!redis) {
@@ -18,13 +18,42 @@ function getRedis() {
   return redis;
 }
 
-function getQueue() {
-  if (!queue) {
-    queue = new Queue('block-fetch', {
+function getQueue(chain) {
+  if (!queues[chain]) {
+    queues[chain] = new Queue(`block-fetch-${chain}`, {
       connection: new IORedis(process.env.REDIS_URL, { maxRetriesPerRequest: null }),
     });
   }
-  return queue;
+  return queues[chain];
+}
+
+async function getChainStatus(r, chain) {
+  const prefix = `blockpulse:worker:${chain}`;
+  const [lastSuccess, lastError, consecutiveFailures] = await Promise.all([
+    r.get(`${prefix}:last_success`),
+    r.get(`${prefix}:last_error`),
+    r.get(`${prefix}:consecutive_failures`),
+  ]);
+  const failures = parseInt(consecutiveFailures) || 0;
+
+  let apiStatus = 'healthy';
+  if (failures >= 5) apiStatus = 'down';
+  else if (failures >= 2) apiStatus = 'degraded';
+
+  let queueDepth = 0;
+  try {
+    const q = getQueue(chain);
+    const counts = await q.getJobCounts('waiting', 'active', 'delayed');
+    queueDepth = counts.waiting + counts.active + counts.delayed;
+  } catch {}
+
+  return {
+    status: apiStatus,
+    last_success: lastSuccess,
+    last_error: lastError,
+    consecutive_failures: failures,
+    queue_depth: queueDepth,
+  };
 }
 
 router.get('/', async (req, res) => {
@@ -38,40 +67,37 @@ router.get('/', async (req, res) => {
       redisConnected = true;
     } catch {}
 
-    let lastSuccess = null;
-    let lastError = null;
-    let consecutiveFailures = 0;
-    let queueDepth = 0;
+    let btcStatus = { status: 'unknown', last_success: null, last_error: null, consecutive_failures: 0, queue_depth: 0 };
+    let ethStatus = { status: 'unknown', last_success: null, last_error: null, consecutive_failures: 0, queue_depth: 0 };
 
     if (redisConnected) {
-      [lastSuccess, lastError, consecutiveFailures] = await Promise.all([
-        r.get('blockpulse:worker:last_success'),
-        r.get('blockpulse:worker:last_error'),
-        r.get('blockpulse:worker:consecutive_failures'),
+      [btcStatus, ethStatus] = await Promise.all([
+        getChainStatus(r, 'btc'),
+        getChainStatus(r, 'eth'),
       ]);
-      consecutiveFailures = parseInt(consecutiveFailures) || 0;
-      try {
-        const q = getQueue();
-        const counts = await q.getJobCounts('waiting', 'active', 'delayed');
-        queueDepth = counts.waiting + counts.active + counts.delayed;
-      } catch {}
     }
-
-    let apiStatus = 'healthy';
-    if (consecutiveFailures >= 5) apiStatus = 'down';
-    else if (consecutiveFailures >= 2) apiStatus = 'degraded';
 
     let blocksStored = 0;
-    let lastBlockHeight = null;
+    let lastBlockBtc = null;
+    let lastBlockEth = null;
     if (dbConnected) {
-      blocksStored = await db.getBlockCount();
-      const latest = await db.getLatestBlock();
-      if (latest) lastBlockHeight = latest.height;
+      const [total, latestBtc, latestEth] = await Promise.all([
+        db.getBlockCount(),
+        db.getLatestBlock('btc'),
+        db.getLatestBlock('eth'),
+      ]);
+      blocksStored = total;
+      lastBlockBtc = latestBtc ? latestBtc.height : null;
+      lastBlockEth = latestEth ? latestEth.height : null;
     }
+
+    const worstApi = [btcStatus.status, ethStatus.status].includes('down') ? 'down'
+      : [btcStatus.status, ethStatus.status].includes('degraded') ? 'degraded'
+      : 'healthy';
 
     const overallStatus = !dbConnected || !redisConnected
       ? 'unhealthy'
-      : apiStatus !== 'healthy'
+      : worstApi !== 'healthy'
         ? 'degraded'
         : 'healthy';
 
@@ -80,15 +106,17 @@ router.get('/', async (req, res) => {
       uptime_seconds: Math.floor((Date.now() - startTime) / 1000),
       database: dbConnected ? 'connected' : 'disconnected',
       redis: redisConnected ? 'connected' : 'disconnected',
-      blockchain_api: {
-        status: apiStatus,
-        last_success: lastSuccess,
-        last_error: lastError,
-        consecutive_failures: consecutiveFailures,
+      chains: {
+        btc: {
+          ...btcStatus,
+          last_block_height: lastBlockBtc,
+        },
+        eth: {
+          ...ethStatus,
+          last_block_height: lastBlockEth,
+        },
       },
-      last_block_height: lastBlockHeight,
       blocks_stored: blocksStored,
-      queue_depth: queueDepth,
     });
   } catch (err) {
     logger.error('Status check failed', { error: err.message });

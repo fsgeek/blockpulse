@@ -43,18 +43,10 @@ export default function StatusPage() {
               <span className="label">Blocks Stored</span>
               <span className="mono">{status.blocks_stored}</span>
             </div>
-            <div className="status-row">
-              <span className="label">Latest Block</span>
-              <span className="mono">{status.last_block_height != null ? `#${status.last_block_height.toLocaleString()}` : '—'}</span>
-            </div>
-            <div className="status-row">
-              <span className="label">Queue Depth</span>
-              <span className="mono">{status.queue_depth}</span>
-            </div>
           </div>
 
           <div className="status-section">
-            <h3>Services</h3>
+            <h3>Infrastructure</h3>
             <div className="status-row">
               <span className="label">Database</span>
               <span className={`badge ${status.database}`}>{status.database}</span>
@@ -65,25 +57,37 @@ export default function StatusPage() {
             </div>
           </div>
 
-          <div className="status-section">
-            <h3>Blockchain API</h3>
-            <div className="status-row">
-              <span className="label">Status</span>
-              <span className={`badge ${status.blockchain_api.status}`}>{status.blockchain_api.status}</span>
+          {status.chains && Object.entries(status.chains).map(([chain, info]) => (
+            <div className="status-section" key={chain}>
+              <h3>
+                <span className={`chain-badge ${chain}`}>{chain.toUpperCase()}</span> Worker
+              </h3>
+              <div className="status-row">
+                <span className="label">API Status</span>
+                <span className={`badge ${info.status}`}>{info.status}</span>
+              </div>
+              <div className="status-row">
+                <span className="label">Last Block</span>
+                <span className="mono">{info.last_block_height != null ? `#${info.last_block_height.toLocaleString()}` : '—'}</span>
+              </div>
+              <div className="status-row">
+                <span className="label">Queue Depth</span>
+                <span className="mono">{info.queue_depth}</span>
+              </div>
+              <div className="status-row">
+                <span className="label">Last Success</span>
+                <span className="mono">{info.last_success ? new Date(info.last_success).toLocaleString() : '—'}</span>
+              </div>
+              <div className="status-row">
+                <span className="label">Last Error</span>
+                <span>{info.last_error || '—'}</span>
+              </div>
+              <div className="status-row">
+                <span className="label">Consecutive Failures</span>
+                <span className="mono">{info.consecutive_failures}</span>
+              </div>
             </div>
-            <div className="status-row">
-              <span className="label">Last Success</span>
-              <span className="mono">{status.blockchain_api.last_success ? new Date(status.blockchain_api.last_success).toLocaleString() : '—'}</span>
-            </div>
-            <div className="status-row">
-              <span className="label">Last Error</span>
-              <span>{status.blockchain_api.last_error || '—'}</span>
-            </div>
-            <div className="status-row">
-              <span className="label">Consecutive Failures</span>
-              <span className="mono">{status.blockchain_api.consecutive_failures}</span>
-            </div>
-          </div>
+          ))}
         </div>
       )}
     </div>

@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 
+function formatBTC(satoshis) {
+  return (Number(satoshis) / 1e8).toFixed(8) + ' BTC';
+}
+
 function formatETH(wei) {
   const eth = Number(BigInt(wei)) / 1e18;
   if (eth === 0) return '0 ETH';
@@ -18,6 +22,11 @@ function formatGas(gas) {
   return gas.toString();
 }
 
+function formatSize(bytes) {
+  if (bytes >= 1e6) return (bytes / 1e6).toFixed(2) + ' MB';
+  return (bytes / 1e3).toFixed(1) + ' KB';
+}
+
 function truncate(str) {
   if (!str) return '—';
   if (str.length <= 14) return str;
@@ -25,7 +34,7 @@ function truncate(str) {
 }
 
 export default function BlockDetail() {
-  const { height } = useParams();
+  const { chain, height } = useParams();
   const navigate = useNavigate();
   const [block, setBlock] = useState(null);
   const [transactions, setTransactions] = useState([]);
@@ -36,8 +45,8 @@ export default function BlockDetail() {
     const fetchData = async () => {
       try {
         const [blockRes, txRes] = await Promise.all([
-          fetch(`/api/blocks/${height}`),
-          fetch(`/api/blocks/${height}/transactions`),
+          fetch(`/api/blocks/${chain}/${height}`),
+          fetch(`/api/blocks/${chain}/${height}/transactions`),
         ]);
         if (!blockRes.ok) throw new Error('Block not found');
         setBlock(await blockRes.json());
@@ -53,7 +62,7 @@ export default function BlockDetail() {
       }
     };
     fetchData();
-  }, [height]);
+  }, [chain, height]);
 
   if (loading) return <div className="loading">Loading block...</div>;
   if (error) return (
@@ -63,7 +72,7 @@ export default function BlockDetail() {
     </div>
   );
 
-  const gasPercent = ((block.gas_used / block.gas_limit) * 100).toFixed(1);
+  const isBtc = chain === 'btc';
 
   return (
     <div className="container">
@@ -71,7 +80,10 @@ export default function BlockDetail() {
         ← Back to dashboard
       </button>
       <div className="block-detail">
-        <h2>Block <span className="mono">#{block.height.toLocaleString()}</span></h2>
+        <h2>
+          <span className={`chain-badge ${chain}`}>{chain.toUpperCase()}</span>
+          {' '}Block <span className="mono">#{block.height.toLocaleString()}</span>
+        </h2>
         <div className="info-grid">
           <div className="info-item">
             <div className="label">Hash</div>
@@ -82,29 +94,45 @@ export default function BlockDetail() {
             <div className="value">{new Date(block.time).toLocaleString()}</div>
           </div>
           <div className="info-item">
-            <div className="label">Validator</div>
-            <div className="value mono" style={{ fontSize: '0.85rem' }}>{block.validator}</div>
-          </div>
-          <div className="info-item">
             <div className="label">Transactions</div>
             <div className="value mono">{block.n_tx.toLocaleString()}</div>
           </div>
           <div className="info-item">
-            <div className="label">Gas Used / Limit</div>
-            <div className="value mono">{formatGas(block.gas_used)} / {formatGas(block.gas_limit)} ({gasPercent}%)</div>
-          </div>
-          <div className="info-item">
-            <div className="label">Base Fee</div>
-            <div className="value mono">{formatGwei(block.base_fee)}</div>
-          </div>
-          <div className="info-item">
-            <div className="label">Burned Fees</div>
-            <div className="value mono" style={{ color: '#f85149' }}>{formatETH(block.burned_fees)}</div>
-          </div>
-          <div className="info-item">
             <div className="label">Size</div>
-            <div className="value mono">{(block.size / 1e3).toFixed(1)} KB</div>
+            <div className="value mono">{formatSize(block.size)}</div>
           </div>
+
+          {isBtc ? (
+            <>
+              <div className="info-item">
+                <div className="label">Weight</div>
+                <div className="value mono">{block.weight?.toLocaleString()} WU</div>
+              </div>
+              <div className="info-item">
+                <div className="label">Total Fees</div>
+                <div className="value mono">{formatBTC(block.fee)}</div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="info-item">
+                <div className="label">Validator</div>
+                <div className="value mono" style={{ fontSize: '0.85rem' }}>{block.validator}</div>
+              </div>
+              <div className="info-item">
+                <div className="label">Gas Used / Limit</div>
+                <div className="value mono">{formatGas(block.gas_used)} / {formatGas(block.gas_limit)} ({((block.gas_used / block.gas_limit) * 100).toFixed(1)}%)</div>
+              </div>
+              <div className="info-item">
+                <div className="label">Base Fee</div>
+                <div className="value mono">{formatGwei(block.base_fee)}</div>
+              </div>
+              <div className="info-item">
+                <div className="label">Burned Fees</div>
+                <div className="value mono" style={{ color: '#f85149' }}>{formatETH(block.burned_fees)}</div>
+              </div>
+            </>
+          )}
         </div>
 
         <h3 style={{ marginBottom: '12px' }}>Transactions ({transactions.length})</h3>
@@ -114,20 +142,40 @@ export default function BlockDetail() {
               <thead>
                 <tr>
                   <th>Hash</th>
-                  <th>From</th>
-                  <th>To</th>
-                  <th>Value</th>
-                  <th>Gas Price</th>
+                  {isBtc ? (
+                    <>
+                      <th>Fee</th>
+                      <th>Inputs</th>
+                      <th>Outputs</th>
+                    </>
+                  ) : (
+                    <>
+                      <th>From</th>
+                      <th>To</th>
+                      <th>Value</th>
+                      <th>Gas Price</th>
+                    </>
+                  )}
                 </tr>
               </thead>
               <tbody>
                 {transactions.map((tx) => (
                   <tr key={tx.tx_hash}>
                     <td className="mono">{truncate(tx.tx_hash)}</td>
-                    <td className="mono">{truncate(tx.from_addr)}</td>
-                    <td className="mono">{truncate(tx.to_addr)}</td>
-                    <td className="mono">{formatETH(tx.value_wei)}</td>
-                    <td className="mono">{formatGwei(tx.gas_price)}</td>
+                    {isBtc ? (
+                      <>
+                        <td className="mono">{tx.tx_fee != null ? formatBTC(tx.tx_fee) : '—'}</td>
+                        <td className="mono">{tx.inputs ?? '—'}</td>
+                        <td className="mono">{tx.outputs ?? '—'}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="mono">{truncate(tx.from_addr)}</td>
+                        <td className="mono">{truncate(tx.to_addr)}</td>
+                        <td className="mono">{formatETH(tx.value_wei)}</td>
+                        <td className="mono">{formatGwei(tx.gas_price)}</td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>

@@ -12,14 +12,29 @@ services:
       redis:
         condition: service_started
 
-  worker:
+  worker-btc:
     build: .
     command: node src/worker.js
     environment:
+      CHAIN: btc
       DATABASE_URL: postgres://blockpulse:blockpulse@db:5432/blockpulse
       REDIS_URL: redis://redis:6379
       POLL_INTERVAL_MS: "30000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  worker-eth:
+    build: .
+    command: node src/worker.js
+    environment:
+      CHAIN: eth
+      DATABASE_URL: postgres://blockpulse:blockpulse@db:5432/blockpulse
+      REDIS_URL: redis://redis:6379
       ETH_RPC_URL: https://eth.llamarpc.com
+      POLL_INTERVAL_MS: "30000"
     depends_on:
       db:
         condition: service_healthy
