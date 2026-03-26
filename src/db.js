@@ -102,6 +102,24 @@ async function getLatestBlock(chain) {
   return rows[0] || null;
 }
 
+async function insertAuditLog(entry) {
+  await pool.query(
+    `INSERT INTO audit_log (event, username, role, method, path, ip, result, detail)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [entry.event, entry.username || null, entry.role || null,
+     entry.method || null, entry.path || null, entry.ip || null,
+     entry.result, entry.detail || null]
+  );
+}
+
+async function getAuditLog(limit = 50) {
+  const { rows } = await pool.query(
+    'SELECT * FROM audit_log ORDER BY ts DESC LIMIT $1',
+    [limit]
+  );
+  return rows;
+}
+
 async function isConnected() {
   try {
     await pool.query('SELECT 1');
@@ -122,4 +140,6 @@ module.exports = {
   getBlockCount,
   getLatestBlock,
   isConnected,
+  insertAuditLog,
+  getAuditLog,
 };

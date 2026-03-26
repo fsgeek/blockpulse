@@ -14,7 +14,9 @@
     "express": "^4.21.0",
     "pg": "^8.13.0",
     "bullmq": "^5.25.0",
-    "ioredis": "^5.4.0"
+    "ioredis": "^5.4.0",
+    "jsonwebtoken": "^9.0.0",
+    "bcryptjs": "^2.4.3"
   },
   "devDependencies": {
     "eslint": "^8.57.0",

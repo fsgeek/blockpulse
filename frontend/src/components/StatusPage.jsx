@@ -1,14 +1,21 @@
 import React, { useState, useEffect } from 'react';
 
-export default function StatusPage() {
+export default function StatusPage({ token }) {
   const [status, setStatus] = useState(null);
+  const [auditLog, setAuditLog] = useState([]);
   const [error, setError] = useState(null);
 
-  const fetchStatus = async () => {
+  const headers = { Authorization: `Bearer ${token}` };
+
+  const fetchData = async () => {
     try {
-      const res = await fetch('/status');
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      setStatus(await res.json());
+      const [statusRes, auditRes] = await Promise.all([
+        fetch('/status', { headers }),
+        fetch('/api/admin/audit-log?limit=50', { headers }),
+      ]);
+      if (!statusRes.ok) throw new Error(`HTTP ${statusRes.status}`);
+      setStatus(await statusRes.json());
+      if (auditRes.ok) setAuditLog(await auditRes.json());
       setError(null);
     } catch (err) {
       setError(err.message);
@@ -16,8 +23,8 @@ export default function StatusPage() {
   };
 
   useEffect(() => {
-    fetchStatus();
-    const interval = setInterval(fetchStatus, 10000);
+    fetchData();
+    const interval = setInterval(fetchData, 10000);
     return () => clearInterval(interval);
   }, []);
 
@@ -88,6 +95,52 @@ export default function StatusPage() {
               </div>
             </div>
           ))}
+
+          <div className="status-section">
+            <h3>Audit Log</h3>
+            {auditLog.length > 0 ? (
+              <div style={{ overflowX: 'auto' }}>
+                <table className="tx-table">
+                  <thead>
+                    <tr>
+                      <th>Time</th>
+                      <th>Event</th>
+                      <th>User</th>
+                      <th>Role</th>
+                      <th>Method</th>
+                      <th>Path</th>
+                      <th>Result</th>
+                      <th>Detail</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditLog.map((entry) => (
+                      <tr key={entry.id}>
+                        <td className="mono" style={{ whiteSpace: 'nowrap' }}>
+                          {new Date(entry.ts).toLocaleTimeString()}
+                        </td>
+                        <td>
+                          <span className={`audit-event ${entry.event}`}>{entry.event}</span>
+                        </td>
+                        <td className="mono">{entry.username || '—'}</td>
+                        <td>{entry.role ? <span className={`role-badge ${entry.role}`}>{entry.role}</span> : '—'}</td>
+                        <td className="mono">{entry.method || '—'}</td>
+                        <td className="mono">{entry.path || '—'}</td>
+                        <td>
+                          <span className={`badge ${entry.result === 'allowed' ? 'healthy' : 'unhealthy'}`}>
+                            {entry.result}
+                          </span>
+                        </td>
+                        <td style={{ fontSize: '0.8rem', color: '#8b949e' }}>{entry.detail || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="loading">No audit events yet</div>
+            )}
+          </div>
         </div>
       )}
     </div>

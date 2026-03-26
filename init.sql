@@ -40,3 +40,26 @@ CREATE TABLE IF NOT EXISTS transactions (
 );
 
 CREATE INDEX IF NOT EXISTS idx_transactions_block ON transactions(chain, block_height);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id          SERIAL PRIMARY KEY,
+  ts          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  event       VARCHAR(30) NOT NULL,
+  username    VARCHAR(50),
+  role        VARCHAR(20),
+  method      VARCHAR(10),
+  path        VARCHAR(255),
+  ip          VARCHAR(45),
+  result      VARCHAR(10) NOT NULL,
+  detail      TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_audit_log_ts ON audit_log(ts DESC);
+
+CREATE TABLE IF NOT EXISTS users (
+  id            SERIAL PRIMARY KEY,
+  username      VARCHAR(50) NOT NULL UNIQUE,
+  password_hash VARCHAR(60) NOT NULL,
+  role          VARCHAR(20) NOT NULL DEFAULT 'viewer',
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

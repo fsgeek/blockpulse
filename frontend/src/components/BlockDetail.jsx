@@ -33,7 +33,7 @@ function truncate(str) {
   return str.slice(0, 8) + '...' + str.slice(-6);
 }
 
-export default function BlockDetail() {
+export default function BlockDetail({ token }) {
   const { chain, height } = useParams();
   const navigate = useNavigate();
   const [block, setBlock] = useState(null);
@@ -45,8 +45,8 @@ export default function BlockDetail() {
     const fetchData = async () => {
       try {
         const [blockRes, txRes] = await Promise.all([
-          fetch(`/api/blocks/${chain}/${height}`),
-          fetch(`/api/blocks/${chain}/${height}/transactions`),
+          fetch(`/api/blocks/${chain}/${height}`, { headers: { Authorization: `Bearer ${token}` } }),
+          fetch(`/api/blocks/${chain}/${height}/transactions`, { headers: { Authorization: `Bearer ${token}` } }),
         ]);
         if (!blockRes.ok) throw new Error('Block not found');
         setBlock(await blockRes.json());

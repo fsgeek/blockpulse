@@ -301,3 +301,179 @@ header nav a:hover {
   color: #627eea;
   border: 1px solid #627eea44;
 }
+
+/* Login page */
+.login-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 20px;
+}
+
+.login-card {
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  padding: 40px;
+  width: 100%;
+  max-width: 400px;
+}
+
+.login-card h2 {
+  font-size: 1.8rem;
+  margin-bottom: 4px;
+  text-align: center;
+}
+
+.login-subtitle {
+  color: #8b949e;
+  text-align: center;
+  margin-bottom: 24px;
+  font-size: 0.9rem;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-group label {
+  display: block;
+  color: #8b949e;
+  font-size: 0.85rem;
+  margin-bottom: 6px;
+}
+
+.form-group input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid #30363d;
+  background: #0d1117;
+  color: #e6edf3;
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.form-group input:focus {
+  border-color: #58a6ff;
+}
+
+.login-btn {
+  width: 100%;
+  padding: 10px;
+  border-radius: 6px;
+  border: none;
+  background: #238636;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 8px;
+  transition: background 0.2s;
+}
+
+.login-btn:hover {
+  background: #2ea043;
+}
+
+.login-btn:disabled {
+  background: #21262d;
+  color: #8b949e;
+  cursor: not-allowed;
+}
+
+.login-hint {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #21262d;
+  font-size: 0.8rem;
+  color: #8b949e;
+  text-align: center;
+}
+
+.login-hint p {
+  margin-bottom: 4px;
+}
+
+/* User info in header */
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8b949e;
+  font-size: 0.85rem;
+}
+
+.role-badge {
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.role-badge.admin {
+  background: #da368822;
+  color: #da3688;
+  border: 1px solid #da368844;
+}
+
+.role-badge.viewer {
+  background: #3fb95022;
+  color: #3fb950;
+  border: 1px solid #3fb95044;
+}
+
+.logout-btn {
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid #30363d;
+  background: transparent;
+  color: #8b949e;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.logout-btn:hover {
+  border-color: #f85149;
+  color: #f85149;
+}
+
+/* Audit log */
+.audit-event {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.audit-event.login_success {
+  color: #3fb950;
+  background: #0d3d1e;
+}
+
+.audit-event.login_failed {
+  color: #f85149;
+  background: #3d0d0d;
+}
+
+.audit-event.access_granted {
+  color: #58a6ff;
+  background: #0d2d5e;
+}
+
+.audit-event.access_denied {
+  color: #f85149;
+  background: #3d0d0d;
+}
+
+.audit-event.missing_token,
+.audit-event.invalid_token {
+  color: #d29922;
+  background: #3d2e00;
+}
